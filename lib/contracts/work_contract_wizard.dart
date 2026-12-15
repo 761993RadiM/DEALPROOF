@@ -218,7 +218,7 @@ class _WorkContractWizardState extends State<WorkContractWizard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            Text(title, style: const TextStyle(color: Color(0xff142b3b), fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
               value: kind,
@@ -241,7 +241,7 @@ class _WorkContractWizardState extends State<WorkContractWizard> {
             if (kind == 'company')
               _field('${prefix}_representative', 'Jméno a funkce osoby oprávněné jednat', required: true),
             if (invitee)
-              const Text('Na tento e-mail bude odeslána pozvánka do DEALPROOF.', style: TextStyle(fontSize: 12, color: Colors.white70)),
+              const Text('Na tento e-mail bude odeslána pozvánka do DEALPROOF.', style: TextStyle(fontSize: 12, color: const Color(0xff60717b))),
           ],
         ),
       ),
@@ -252,7 +252,7 @@ class _WorkContractWizardState extends State<WorkContractWizard> {
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+            Text(title, style: const TextStyle(color: Color(0xff142b3b), fontSize: 17, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             ...children,
           ]),
@@ -591,7 +591,7 @@ Smluvní strany potvrzují, že si text přečetly, jeho obsahu rozumějí a mě
           children: [
             const Text(
               'Vyplň konkrétní podmínky. Dohoda se druhé straně odešle až po kontrole celého znění.',
-              style: TextStyle(color: Colors.white70),
+              style: TextStyle(color: const Color(0xff60717b)),
             ),
             const SizedBox(height: 12),
             _section('1. Role a smluvní strany', [
@@ -743,7 +743,7 @@ Smluvní strany potvrzují, že si text přečetly, jeho obsahu rozumějí a mě
                 padding: EdgeInsets.all(14),
                 child: Text(
                   'Důležité: Tento vzor je právně strukturovaný návrh podle českého občanského zákoníku, nikoli právní posudek ani advokátem revidovaný formulář. U spotřebitelských smluv, stavebních prací, smluv uzavíraných na dálku a složitých zakázek je před použitím nutné doplnit případné zvláštní informace a nechat znění zkontrolovat českým advokátem.',
-                  style: TextStyle(fontSize: 12, color: Colors.white70),
+                  style: TextStyle(fontSize: 12, color: const Color(0xff60717b)),
                 ),
               ),
             ),
