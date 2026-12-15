@@ -17,129 +17,126 @@ Future<void> main() async {
  if(supaUrl.startsWith('https://')&&supaKey.isNotEmpty) await Supabase.initialize(url:supaUrl,anonKey:supaKey);
  runApp(const App());
 }
-class App extends StatelessWidget {
+class App extends StatelessWidget{
  const App({super.key});
- @override Widget build(BuildContext c)=>MaterialApp(title:'DEALPROOF',debugShowCheckedModeBanner:false,
- theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xff16a6a0),brightness:Brightness.dark),scaffoldBackgroundColor:const Color(0xff101719)),
- home:supaUrl.startsWith('https://')&&supaKey.isNotEmpty?const Gate():const Scaffold(body:Center(child:Padding(padding:EdgeInsets.all(24),child:Text('DEALPROOF potřebuje nastavit cloud Supabase. Nejprve vytvoříme cloudový projekt a připojíme jej přes GitHub Secrets.',textAlign:TextAlign.center)))));
+ static const ink=Color(0xff142b3b),teal=Color(0xff087f80);
+ @override Widget build(BuildContext context){
+  final scheme=ColorScheme.fromSeed(seedColor:teal,brightness:Brightness.light,surface:Colors.white);
+  return MaterialApp(title:'DEALPROOF',debugShowCheckedModeBanner:false,theme:ThemeData(
+   useMaterial3:true,colorScheme:scheme,scaffoldBackgroundColor:const Color(0xfff3f6f7),
+   appBarTheme:const AppBarTheme(backgroundColor:Color(0xfff3f6f7),foregroundColor:ink,elevation:0,titleTextStyle:TextStyle(color:ink,fontSize:20,fontWeight:FontWeight.w800)),
+   cardTheme:CardThemeData(color:Colors.white,elevation:0,margin:EdgeInsets.zero,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(19),side:const BorderSide(color:Color(0xffe6ecee)))),
+   inputDecorationTheme:InputDecorationTheme(filled:true,fillColor:const Color(0xfff7f9fa),border:OutlineInputBorder(borderRadius:BorderRadius.circular(14)),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:const BorderSide(color:Color(0xffdce5e7))),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(14),borderSide:const BorderSide(color:teal,width:1.6))),
+   filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(backgroundColor:teal,foregroundColor:Colors.white,minimumSize:const Size(0,50),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)))),
+  ),home:supaUrl.startsWith('https://')&&supaKey.isNotEmpty?const Gate():const Scaffold(body:Center(child:Padding(padding:EdgeInsets.all(24),child:Text('DEALPROOF není připojený ke cloudu. Chybí nastavení Supabase.',textAlign:TextAlign.center)))));
+ }
 }
-class Gate extends StatelessWidget {
- const Gate({super.key});
- @override Widget build(BuildContext c)=>StreamBuilder<AuthState>(stream:Supabase.instance.client.auth.onAuthStateChange,builder:(c,s)=>Supabase.instance.client.auth.currentSession==null?const LoginPage():const HomePage());
-}
-class LoginPage extends StatefulWidget {const LoginPage({super.key});@override State<LoginPage> createState()=>_LoginState();}
+class Gate extends StatelessWidget{const Gate({super.key});@override Widget build(BuildContext c)=>StreamBuilder<AuthState>(stream:Supabase.instance.client.auth.onAuthStateChange,builder:(c,s)=>Supabase.instance.client.auth.currentSession==null?const LoginPage():const HomePage());}
+class LoginPage extends StatefulWidget{const LoginPage({super.key});@override State<LoginPage> createState()=>_LoginState();}
 class _LoginState extends State<LoginPage>{
- final email=TextEditingController(),pass=TextEditingController(),name=TextEditingController();bool signup=false,busy=false;String error='';
- Future<void> submit() async {setState(()=>busy=true);try{final a=Supabase.instance.client.auth;if(signup){final r=await a.signUp(email:email.text.trim(),password:pass.text,emailRedirectTo:'dealproof://login-callback');if(r.session!=null){try{await Supabase.instance.client.rpc('accept_agreement_invitations');}catch(_){}}if(r.session==null)error='Potvrď registrační e-mail a potom se přihlas.';}else{await a.signInWithPassword(email:email.text.trim(),password:pass.text);try{await Supabase.instance.client.rpc('accept_agreement_invitations');}catch(_){}}}catch(e){
- error=e.toString();
- final checks=<String>[];
- for(final host in [Uri.parse(supaUrl).host,'example.com']){
-  try{
-   final addresses=await InternetAddress.lookup(host).timeout(const Duration(seconds:8));
-   checks.add('$host: OK ('+addresses.map((x)=>x.address).join(', ')+')');
-  }catch(d){
-   checks.add('$host: CHYBA ('+d.toString()+')');
-  }
+ final key=GlobalKey<FormState>();final email=TextEditingController(),pass=TextEditingController(),name=TextEditingController();
+ bool signup=false,busy=false,hide=true;String error='',info='';
+ @override void dispose(){email.dispose();pass.dispose();name.dispose();super.dispose();}
+ Future<void> submit()async{
+  if(!key.currentState!.validate())return;setState((){busy=true;error='';info='';});
+  try{final auth=Supabase.instance.client.auth;if(signup){
+   final r=await auth.signUp(email:email.text.trim(),password:pass.text,emailRedirectTo:'dealproof://login-callback',data:{'full_name':name.text.trim()});
+   if(r.session==null)info='Účet je vytvořený. Otevři potvrzovací e-mail a potom se přihlas.';
+  }else{await auth.signInWithPassword(email:email.text.trim(),password:pass.text);try{await Supabase.instance.client.rpc('accept_agreement_invitations');}catch(_){}}
+  }catch(e){error=e.toString().replaceFirst('Exception: ','');}
+  if(mounted)setState(()=>busy=false);
  }
- error+='\n\nDiagnostika DNS:\n'+checks.join('\n');
-}if(mounted)setState(()=>busy=false);}
- @override Widget build(BuildContext c)=>Scaffold(appBar:AppBar(title:const Text('DEALPROOF')),body:ListView(padding:const EdgeInsets.all(22),children:[const Icon(Icons.handshake_outlined,size:58,color:Colors.tealAccent),Text(signup?'Registrace':'Přihlášení',style:Theme.of(c).textTheme.headlineMedium),if(signup)TextField(controller:name,decoration:const InputDecoration(labelText:'Jméno')),TextField(controller:email,decoration:const InputDecoration(labelText:'E-mail')),TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'Heslo')),if(error.isNotEmpty)Text(error),FilledButton(onPressed:busy?null:submit,child:Text(signup?'Zaregistrovat':'Přihlásit')),TextButton(onPressed:()=>setState(()=>signup=!signup),child:Text(signup?'Mám účet':'Vytvořit účet'))]));}
-class HomePage extends StatefulWidget {const HomePage({super.key});@override State<HomePage> createState()=>_HomeState();}
+ Future<void> recover()async{
+  final address=email.text.trim();if(!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(address)){setState(()=>error='Nejdřív zadej platný e-mail.');return;}
+  setState((){busy=true;error='';info='';});try{await Supabase.instance.client.auth.resetPasswordForEmail(address,redirectTo:'dealproof://login-callback');info='Pokud je e-mail u účtu evidovaný, přijde na něj odkaz pro obnovu hesla.';}catch(e){error=e.toString();}if(mounted)setState(()=>busy=false);
+ }
+ @override Widget build(BuildContext c)=>Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+  Container(padding:const EdgeInsets.all(25),decoration:BoxDecoration(borderRadius:BorderRadius.circular(25),gradient:const LinearGradient(colors:[Color(0xff102f43),Color(0xff087f80)],begin:Alignment.topLeft,end:Alignment.bottomRight)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Icon(Icons.handshake_rounded,color:Colors.white,size:44),SizedBox(height:18),
+   Text('DEALPROOF',style:TextStyle(color:Colors.white,fontSize:28,fontWeight:FontWeight.w900,letterSpacing:1.2)),
+   SizedBox(height:7),Text('Dohody, kterým rozumí obě strany.',style:TextStyle(color:Colors.white,fontSize:15)),
+   SizedBox(height:16),Text('SOUKROMÉ  •  PŘEHLEDNÉ  •  POD KONTROLOU',style:TextStyle(color:Color(0xffd8e9e9),fontSize:10,letterSpacing:.5))
+  ])),
+  const SizedBox(height:25),Text(signup?'Vytvoř si účet':'Vítej zpět',style:Theme.of(c).textTheme.headlineMedium),const SizedBox(height:6),
+  Text(signup?'Založ účet a začni připravovat smlouvy.':'Přihlas se a pokračuj ve svých dohodách.'),const SizedBox(height:18),
+  Form(key:key,child:Column(children:[
+   if(signup)...[TextFormField(controller:name,decoration:const InputDecoration(labelText:'Jméno a příjmení',prefixIcon:Icon(Icons.person_outline)),validator:(v)=>signup&&(v==null||v.trim().isEmpty)?'Vyplň své jméno.':null),const SizedBox(height:12)],
+   TextFormField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'E-mail',prefixIcon:Icon(Icons.mail_outline)),validator:(v)=>v==null||!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())?'Zadej platný e-mail.':null),
+   const SizedBox(height:12),TextFormField(controller:pass,obscureText:hide,decoration:InputDecoration(labelText:'Heslo',prefixIcon:const Icon(Icons.lock_outline),suffixIcon:IconButton(onPressed:()=>setState(()=>hide=!hide),icon:Icon(hide?Icons.visibility_outlined:Icons.visibility_off_outlined))),validator:(v)=>v==null||v.length<6?'Heslo musí mít alespoň 6 znaků.':null)
+  ])),
+  if(error.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(error,style:const TextStyle(color:Color(0xffa52c2c)))),
+  if(info.isNotEmpty)Padding(padding:const EdgeInsets.only(top:12),child:Text(info,style:const TextStyle(color:Color(0xff176c58)))),
+  const SizedBox(height:17),FilledButton(onPressed:busy?null:submit,child:busy?const SizedBox(height:20,width:20,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):Text(signup?'Vytvořit účet':'Přihlásit se')),
+  if(!signup)TextButton(onPressed:busy?null:recover,child:const Text('Zapomněl/a jsem heslo')),
+  OutlinedButton(onPressed:busy?null:()=>setState((){signup=!signup;error='';info='';}),child:Text(signup?'Už mám účet – přihlásit se':'Ještě nemám účet – registrovat se')),
+  const SizedBox(height:18),const Text('Vzor smlouvy není právním posudkem. Podpis prstem není automaticky kvalifikovaným elektronickým podpisem.',textAlign:TextAlign.center,style:TextStyle(fontSize:11,color:Color(0xff73838c)))
+ ]))))));
+}
+class HomePage extends StatefulWidget{const HomePage({super.key});@override State<HomePage> createState()=>_HomeState();}
 class _HomeState extends State<HomePage>{
- final db=Supabase.instance.client;List<Map<String,dynamic>> items=[];bool busy=true;
+ final db=Supabase.instance.client;final search=TextEditingController();List<Map<String,dynamic>> items=[];bool busy=true,joining=false;int tab=0;String filter='Vše';
  @override void initState(){super.initState();load();}
- Future<void> load() async {try{items=List<Map<String,dynamic>>.from(await db.from('agreements').select().order('created_at',ascending:false));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}if(mounted)setState(()=>busy=false);}
- Future<void> create() async {
-  final draft = await Navigator.of(context).push<WorkContractDraft>(
-    MaterialPageRoute(
-      builder: (_) => WorkContractWizard(
-        initialEmail: db.auth.currentUser?.email ?? '',
-      ),
-    ),
-  );
-  if (draft == null) return;
-
-  dynamic id;
-  try {
-    id = await db.rpc(
-      'create_work_agreement_with_invite',
-      params: draft.toRpcParams(),
-    );
-    await load();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Smlouva je uložena. Připravuje se pozvánka pro druhou stranu.')),
-    );
-  } catch (e) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Smlouvu se nepodařilo vytvořit: ${e.toString()}')),
-      );
-    }
-    return;
-  }
-
-  try {
-    await SharePlus.instance.share(
-      ShareParams(
-        text: 'Pozvánka do smlouvy o dílo v aplikaci DEALPROOF. '
-            'Přihlas se e-mailem ${draft.inviteeEmail}. ID dohody: ${id.toString()}',
-      ),
-    );
-  } catch (e) {
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Smlouva je uložena, ale nabídku sdílení pozvánky se nepodařilo otevřít.')),
-      );
-    }
-  }
+ @override void dispose(){search.dispose();super.dispose();}
+ Future<void> load()async{if(mounted)setState(()=>busy=true);try{items=List<Map<String,dynamic>>.from(await db.from('agreements').select().order('created_at',ascending:false));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Dohody se nepodařilo načíst: '+e.toString())));}if(mounted)setState(()=>busy=false);}
+ Future<void> create()async{
+  final draft=await Navigator.of(context).push<WorkContractDraft>(MaterialPageRoute(builder:(_)=>WorkContractWizard(initialEmail:db.auth.currentUser?.email??'')));
+  if(draft==null||!mounted)return;try{final id=await db.rpc('create_work_agreement_with_invite',params:draft.toRpcParams());await load();if(!mounted)return;
+   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Smlouva byla uložena a pozvánka připravena.')));
+   try{await SharePlus.instance.share(ShareParams(text:'Pozvánka do smlouvy v aplikaci DEALPROOF.\nPřihlas se e-mailem '+draft.inviteeEmail+'.\nID dohody: '+id.toString()));}catch(_){}
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Smlouvu se nepodařilo vytvořit: '+e.toString())));}
  }
- Future<void> join() async {try{final r=await db.rpc('accept_agreement_invitations');await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Přijaté pozvánky: '+(r is List?r.length:0).toString())));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- @override Widget build(BuildContext c)=>Scaffold(
-  appBar:AppBar(title:const Text('DEALPROOF'),actions:[
-   IconButton(tooltip:'Přijmout pozvánky',onPressed:join,icon:const Icon(Icons.mark_email_read_outlined)),
-   IconButton(tooltip:'Odhlásit',onPressed:()=>db.auth.signOut(),icon:const Icon(Icons.logout))
-  ]),
-  floatingActionButton:FloatingActionButton.extended(onPressed:create,icon:const Icon(Icons.add),label:const Text('Nová dohoda')),
-  body:busy?const Center(child:CircularProgressIndicator()):RefreshIndicator(
-   onRefresh:load,
-   child:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,100),children:[
-    Container(
-     padding:const EdgeInsets.all(20),
-     decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xff126d68),Color(0xff183d42)],begin:Alignment.topLeft,end:Alignment.bottomRight)),
-     child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Icon(Icons.verified_user_outlined,size:34,color:Colors.white),
-      SizedBox(height:14),
-      Text('Dohody jasně.\nPodmínky černé na bílém.',style:TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:Colors.white)),
-      SizedBox(height:8),
-      Text('Vytvoř dohodu, pošli ji druhé straně a uchovej si potvrzené znění i všechny dodatky.',style:TextStyle(color:Colors.white70,fontSize:14))
-     ])
-    ),
-    const SizedBox(height:20),
-    Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-     const Text('Moje dohody',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
-     Text(items.length.toString()+' celkem',style:TextStyle(color:Theme.of(c).colorScheme.secondary))
-    ]),
-    const SizedBox(height:10),
-    if(items.isEmpty)Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(children:[
-     const Icon(Icons.description_outlined,size:42,color:Colors.tealAccent),
-     const SizedBox(height:10),
-     const Text('Zatím tu žádná dohoda není',style:TextStyle(fontWeight:FontWeight.bold,fontSize:16)),
-     const SizedBox(height:6),
-     const Text('Začni vytvořením smlouvy o dílo. Další právní vzory přidáme až po samostatném zpracování a kontrole.',textAlign:TextAlign.center),
-     const SizedBox(height:12),
-     FilledButton.icon(onPressed:create,icon:const Icon(Icons.auto_awesome),label:const Text('Vybrat vzor a začít'))
-    ]))),
-    ...items.map((x)=>Card(child:ListTile(
-     contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:7),
-     leading:CircleAvatar(backgroundColor:Colors.teal.withValues(alpha:.18),child:const Icon(Icons.description_outlined,color:Colors.tealAccent)),
-     title:Text(x['title']??'Bez názvu',style:const TextStyle(fontWeight:FontWeight.w600)),
-     subtitle:Text((x['status']??'').toString()+' • '+(x['currency']??'CZK').toString()),
-     trailing:const Icon(Icons.chevron_right),
-     onTap:()=>Navigator.push(c,MaterialPageRoute(builder:(_)=>DealPage(deal:x))).then((_)=>load())
-    )))
+ Future<void> join()async{if(joining)return;setState(()=>joining=true);try{final r=await db.rpc('accept_agreement_invitations');await load();final count=r is List?r.length:0;if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(count==0?'Pro tento e-mail jsme nenašli novou pozvánku.':'Připojeno dohod: '+count.toString())));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}if(mounted)setState(()=>joining=false);}
+ String status(dynamic s)=>switch((s??'').toString()){'draft'=>'Rozpracovaná','shared'=>'Čeká na podpis','accepted'=>'Podepsaná oběma','rejected'=>'Odmítnutá',_=>'Ve zpracování'};
+ Color statusColor(dynamic s)=>switch((s??'').toString()){'accepted'=>const Color(0xff19724f),'shared'=>const Color(0xffa56713),'rejected'=>const Color(0xffa43c3c),_=>const Color(0xff5b6d78)};
+ List<Map<String,dynamic>> get shown=>items.where((x){final q=search.text.trim().toLowerCase();final t=((x['title']??'').toString()+' '+(x['description']??'').toString()).toLowerCase();final s=x['status'];return(q.isEmpty||t.contains(q))&&(filter=='Vše'||(filter=='Čeká na podpis'&&s=='shared')||(filter=='Podepsané'&&s=='accepted')||(filter=='Rozpracované'&&s=='draft'));}).toList();
+ Widget stat(String label,String value,IconData icon,Color color)=>Expanded(child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xffe6ecee))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Icon(icon,color:color,size:19),const SizedBox(height:8),Text(value,style:const TextStyle(color:App.ink,fontSize:23,fontWeight:FontWeight.w900)),Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xff6c7d86),fontSize:10))])));
+ Widget card(Map<String,dynamic> x){final col=statusColor(x['status']);final d=DateTime.tryParse((x['created_at']??'').toString())?.toLocal();final date=d==null?'':d.day.toString().padLeft(2,'0')+'.'+d.month.toString().padLeft(2,'0')+'.'+d.year.toString();return Card(child:InkWell(borderRadius:BorderRadius.circular(19),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>DealPage(deal:x))).then((_)=>load()),child:Padding(padding:const EdgeInsets.all(15),child:Row(children:[
+  Container(width:46,height:46,decoration:BoxDecoration(color:const Color(0xffe9f4f3),borderRadius:BorderRadius.circular(14)),child:const Icon(Icons.description_outlined,color:App.teal)),
+  const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text((x['title']??'Smlouva bez názvu').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:App.ink,fontWeight:FontWeight.w800)),
+   const SizedBox(height:7),Wrap(spacing:7,crossAxisAlignment:WrapCrossAlignment.center,children:[
+    Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(color:col.withValues(alpha:.1),borderRadius:BorderRadius.circular(20)),child:Text(status(x['status']),style:TextStyle(color:col,fontSize:10,fontWeight:FontWeight.w700))),
+    Text(date,style:const TextStyle(color:Color(0xff829099),fontSize:10))
    ])
-  )
+  ])),const Icon(Icons.chevron_right,color:Color(0xff94a2a9))
+ ]))));}
+ Widget home()=>RefreshIndicator(onRefresh:load,child:ListView(physics:const AlwaysScrollableScrollPhysics(),padding:const EdgeInsets.fromLTRB(17,10,17,28),children:[
+  Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('PŘEHLED DOHOD',style:TextStyle(color:App.teal,letterSpacing:1.2,fontWeight:FontWeight.w800,fontSize:10)),const SizedBox(height:5),Text('Ahoj, '+((db.auth.currentUser?.email??'uživateli').split('@').first),style:const TextStyle(color:App.ink,fontSize:24,fontWeight:FontWeight.w900))])),IconButton.filledTonal(onPressed:load,icon:const Icon(Icons.refresh))]),
+  const SizedBox(height:14),Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(23),gradient:const LinearGradient(colors:[Color(0xff102f43),Color(0xff087f80)],begin:Alignment.topLeft,end:Alignment.bottomRight)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   const Row(children:[Icon(Icons.verified_user_outlined,color:Colors.white),SizedBox(width:8),Text('DEALPROOF',style:TextStyle(color:Colors.white,letterSpacing:1.3,fontWeight:FontWeight.w900))]),
+   const SizedBox(height:17),const Text('Důležité dohody.\nJasná pravidla.',style:TextStyle(color:Colors.white,fontSize:25,height:1.15,fontWeight:FontWeight.w900)),
+   const SizedBox(height:8),const Text('Sepiš podmínky, sdílej je s druhou stranou a uchovej historii potvrzení i změn.',style:TextStyle(color:Color(0xffd8e9e9),height:1.4,fontSize:13)),
+   const SizedBox(height:15),SizedBox(width:double.infinity,child:FilledButton.icon(style:FilledButton.styleFrom(backgroundColor:Colors.white,foregroundColor:App.ink),onPressed:create,icon:const Icon(Icons.add),label:const Text('Vytvořit novou smlouvu')))
+  ])),
+  const SizedBox(height:15),Row(children:[stat('Celkem',items.length.toString(),Icons.folder_open_outlined,App.teal),const SizedBox(width:8),stat('Čeká na podpis',items.where((x)=>x['status']=='shared').length.toString(),Icons.hourglass_top,const Color(0xffb7791f)),const SizedBox(width:8),stat('Podepsané',items.where((x)=>x['status']=='accepted').length.toString(),Icons.verified_outlined,const Color(0xff27815c))]),
+  const SizedBox(height:22),const Text('Tvoje dohody',style:TextStyle(color:App.ink,fontSize:20,fontWeight:FontWeight.w900)),const SizedBox(height:10),
+  TextField(controller:search,onChanged:(_)=>setState((){}),decoration:const InputDecoration(hintText:'Hledat podle názvu nebo obsahu',prefixIcon:Icon(Icons.search),isDense:true)),
+  const SizedBox(height:8),SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:['Vše','Čeká na podpis','Podepsané','Rozpracované'].map((v)=>Padding(padding:const EdgeInsets.only(right:7),child:ChoiceChip(label:Text(v),selected:filter==v,onSelected:(_)=>setState(()=>filter=v),selectedColor:const Color(0xffd8eeee))).toList())),
+  const SizedBox(height:9),
+  if(busy)const Padding(padding:EdgeInsets.all(25),child:Center(child:CircularProgressIndicator()))
+  else if(shown.isEmpty)Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(19),border:Border.all(color:const Color(0xffe6ecee))),child:Column(children:[
+   const Icon(Icons.description_outlined,size:40,color:Color(0xff8ba3a8)),const SizedBox(height:9),Text(items.isEmpty?'Zatím tu nemáš žádnou dohodu':'Nic jsme nenašli',style:const TextStyle(color:App.ink,fontWeight:FontWeight.w800)),
+   const SizedBox(height:6),Text(items.isEmpty?'Vytvoř první smlouvu a pozvi druhou stranu ke kontrole a podpisu.':'Změň hledaný výraz nebo filtr.',textAlign:TextAlign.center,style:const TextStyle(color:Color(0xff71818a))),
+   if(items.isEmpty)Padding(padding:const EdgeInsets.only(top:12),child:OutlinedButton.icon(onPressed:create,icon:const Icon(Icons.add),label:const Text('Začít novou smlouvu')))
+  ]))else ...shown.map(card),
+  const SizedBox(height:12),const Text('Podpis prstem je záznam potvrzení, nikoli automaticky kvalifikovaný elektronický podpis.',style:TextStyle(color:Color(0xff71818a),fontSize:11))
+ ]));
+ Widget account()=>ListView(padding:const EdgeInsets.all(20),children:[
+  const Text('Účet',style:TextStyle(color:App.ink,fontSize:26,fontWeight:FontWeight.w900)),const SizedBox(height:16),
+  Card(child:ListTile(leading:const CircleAvatar(backgroundColor:Color(0xffe3f1f0),child:Icon(Icons.person_outline,color:App.teal)),title:const Text('Přihlášený účet'),subtitle:Text(db.auth.currentUser?.email??'Neznámý e-mail'))),
+  const SizedBox(height:12),Card(child:Column(children:[
+   ListTile(leading:const Icon(Icons.mark_email_read_outlined,color:App.teal),title:const Text('Zkontrolovat pozvánky'),subtitle:const Text('Připojí dohody poslané na tento e-mail.'),trailing:joining?const SizedBox(width:20,height:20,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.chevron_right),onTap:joining?null:join),
+   const Divider(height:1),ListTile(leading:const Icon(Icons.refresh,color:App.teal),title:const Text('Obnovit seznam dohod'),onTap:load),
+   const Divider(height:1),ListTile(leading:const Icon(Icons.logout,color:Color(0xffa43c3c)),title:const Text('Odhlásit se'),onTap:()=>db.auth.signOut())
+  ])),const SizedBox(height:20),const Text('DEALPROOF • Verze 0.3',textAlign:TextAlign.center,style:TextStyle(color:Color(0xff91a0a7),fontSize:11))
+ ]);
+ @override Widget build(BuildContext c)=>Scaffold(
+  appBar:AppBar(title:const Row(children:[Icon(Icons.handshake_rounded,color:App.teal,size:24),SizedBox(width:9),Text('DEALPROOF')]),actions:[IconButton(tooltip:'Přijmout pozvánky',onPressed:joining?null:join,icon:const Icon(Icons.mark_email_read_outlined))]),
+  body:tab==0?home():account(),
+  bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),backgroundColor:Colors.white,indicatorColor:const Color(0xffdcefed),destinations:const[
+   NavigationDestination(icon:Icon(Icons.folder_outlined),selectedIcon:Icon(Icons.folder),label:'Dohody'),
+   NavigationDestination(icon:Icon(Icons.person_outline),selectedIcon:Icon(Icons.person),label:'Účet')
+  ])
  );
 }
 class DealPage extends StatefulWidget {const DealPage({super.key,required this.deal});final Map<String,dynamic> deal;@override State<DealPage> createState()=>_DealState();}
